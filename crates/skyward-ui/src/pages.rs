@@ -93,6 +93,7 @@ pub fn render(screen: Screen, cx: &Ctx) -> Frame {
         Screen::TimeZone => time_zone(cx),
         Screen::Logs => logs(cx),
         Screen::Update => update(cx),
+        Screen::Snapshots => snapshots(cx),
         Screen::SkywardUpdate => skyward_update(cx),
         Screen::License => license(cx),
         Screen::FontLicense => font_license(cx),
@@ -167,6 +168,7 @@ const SPECS: Text = ["全部参数与信息", "全部規格與資訊", "All spec
 const LOGS: Text = ["导出日志", "匯出記錄", "Export logs"];
 const SCREEN_TIMEOUT: Text = ["息屏时间", "螢幕自動關閉", "Screen timeout"];
 const UPDATE: Text = ["系统更新", "系統更新", "System update"];
+const SNAPSHOTS: Text = ["合并快照", "合併快照", "Merge snapshots"];
 const SKYWARD_UPDATE: Text = ["Skyward 更新", "Skyward 更新", "Skyward update"];
 const FILES: Text = ["文件管理", "檔案管理", "File manager"];
 const TERMINAL: Text = ["终端", "終端機", "Terminal"];
@@ -2237,6 +2239,7 @@ pub fn advanced(cx: &Ctx) -> Frame {
         Row::new(l.pick(FILESYSTEMS)).icon(RED, Icon::Mount),
         Row::new(l.pick(LOGS)).icon(ORANGE, Icon::Log),
         Row::new(l.pick(UPDATE)).icon(GREEN, Icon::Layers).trail(Trail::Value(update_value(cx))),
+        Row::new(l.pick(SNAPSHOTS)).icon(GREEN, Icon::Layers).trail(Trail::Value(update_value(cx))),
     ]);
     let out = hits(&tools.rows, &[
         Action::Open(Screen::Files),
@@ -2245,6 +2248,7 @@ pub fn advanced(cx: &Ctx) -> Frame {
         Action::Open(Screen::Filesystems),
         Action::Open(Screen::Logs),
         Action::Open(Screen::Update),
+        Action::Open(Screen::Snapshots),
     ]);
     Frame::new(t, c, out, l.pick(ADVANCED), top)
 }
@@ -2628,6 +2632,56 @@ pub fn update(cx: &Ctx) -> Frame {
         y = widgets::footnote(&mut c, t, f, track.y + track.h, note);
     }
     Frame::new(t, fit(c, t, y), out, l.pick(UPDATE), top)
+}
+
+/// The snapshots of an update the system installed: where the merge stands,
+/// and a swipe to start or to go on with one, which the system's own update
+/// page may not reach from a recovery.
+pub fn snapshots(cx: &Ctx) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let mut c = long_page(cx);
+    let top = t.m.content_top;
+    let mut out = Vec::new();
+    if let Standing::Merging(done) = s.update {
+        let share = done as f32;
+        let p = percent(share);
+        let detail = tr!(l, "已完成 {p}%", "已完成 {p}%", "{p}% done");
+        let y = widgets::progress_card(&mut c, t, f, top, l.pick(["正在合并快照", "正在合併快照", "Merging the snapshots"]), &detail, Some(share));
+        let note = l.pick([
+            "合并完成前，暂不刷写 super 中的分区。返回后将继续合并。",
+            "合併完成前，暫不刷寫 super 中的分割區。返回後將繼續合併。",
+            "Partitions in super aren't flashed until it merges. Merging goes on after going back.",
+        ]);
+        let y = widgets::footnote(&mut c, t, f, y, note);
+        return Frame::new(t, fit(c, t, y), out, l.pick(SNAPSHOTS), top);
+    }
+    let mut y = top;
+    let next = match &s.boot_slots {
+        Some(Ok(slots)) => Some(slots.active),
+        _ => None,
+    };
+    let (title, detail) = fmt::update(l, &s.update, next);
+    let color = match s.update {
+        Standing::None => SLATE,
+        Standing::Merged => GREEN,
+        Standing::Failed(_) | Standing::Unknown => RED,
+        _ => ORANGE,
+    };
+    let mut row = Row::new(title).icon(color, Icon::Layers).trail(Trail::None);
+    if let Some(detail) = &detail {
+        row = row.subtitle(detail);
+    }
+    let merging = l.pick(["快照合并", "快照合併", "Snapshot merge"]);
+    y = if y == top { widgets::section_first(&mut c, t, f, y, merging) } else { widgets::section(&mut c, t, f, y, merging) };
+    y = widgets::list(&mut c, t, f, y, &[row]).bottom;
+    if s.update == Standing::Waiting {
+        let (label, danger) = confirm_label(Confirm::Merge, cx.state);
+        let track = widgets::confirm(&mut c, t, f, y + t.m.dp(28.0), label, danger, s.confirm);
+        out.push(Hit { rect: track, action: Action::Confirm(Confirm::Merge) });
+        let note = l.pick(["合并后无法回到更新前的系统。", "合併後無法回到更新前的系統。", "Once merged, the system from before the update can't come back."]);
+        y = widgets::footnote(&mut c, t, f, track.y + track.h, note);
+    }
+    Frame::new(t, fit(c, t, y), out, l.pick(SNAPSHOTS), top)
 }
 
 /// What downloading or checking for updates needs first, while the phone

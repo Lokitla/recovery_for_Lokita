@@ -91,6 +91,10 @@ pub enum Screen {
     /// Where an update the system installed stands, and merging it into
     /// the slot it went to.
     Update,
+    /// The snapshots of an update the system installed, shown and merged
+    /// here, which the system's own update page may not reach from a
+    /// recovery.
+    Snapshots,
     /// Skyward's newest release, and updating to it: its build for the
     /// phone downloaded and written into the recovery partitions.
     SkywardUpdate,
@@ -3666,7 +3670,7 @@ impl App {
             Err(why) => Check::Failed(why),
         };
         self.state.have = have;
-        if matches!(self.screen(), Screen::Advanced | Screen::Update) {
+        if matches!(self.screen(), Screen::Advanced | Screen::Update | Screen::Snapshots) {
             self.refresh();
         }
     }
@@ -5134,6 +5138,8 @@ impl App {
                 vec![Effect::CheckSkyward]
             }
             Screen::Wlan if self.state.wlan.as_ref().is_some_and(|w| w.power == Power::On) => vec![Effect::ScanWlan],
+            // The merge page reads where the snapshots stand as it opens.
+            Screen::Snapshots => vec![Effect::ReadUpdate],
             _ => Vec::new(),
         }
     }
@@ -6550,7 +6556,9 @@ impl App {
             },
             Confirm::FactoryReset => fx.push(Effect::FactoryReset),
             Confirm::Merge => {
-                if self.state.update == Standing::Waiting {
+                // A merge that stopped can go on from where it stopped:
+                // the merge work itself carries on past a failed target.
+                if matches!(self.state.update, Standing::Waiting | Standing::Failed(_)) {
                     self.state.update = Standing::Merging(0.0);
                     self.refresh();
                     fx.push(Effect::Merge);
@@ -7140,6 +7148,7 @@ mod tests {
             Screen::TimeZone,
             Screen::Logs,
             Screen::Update,
+            Screen::Snapshots,
             Screen::SkywardUpdate,
             Screen::License,
             Screen::FontLicense,

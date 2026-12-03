@@ -65,6 +65,12 @@ pub const ENTRIES: &[Entry] = &[
         Screen::Update,
         &["xitonggengxin", "xtgx", "hebing", "hb", "xiazai", "xz", "wanzhenggengxinbao", "wzgxb", "update", "ota", "merge", "snapshot", "download"],
     ),
+    entry(
+        ["合并快照", "合併快照", "Merge snapshots"],
+        ADVANCED,
+        Screen::Snapshots,
+        &["hebingkuazhao", "hbkz", "hebing", "hb", "kuazhao", "kz", "merge", "snapshot", "snapshots", "ota"],
+    ),
     entry(SETTINGS, HOME, Screen::Settings, &["shezhi", "sz", "settings"]),
     entry(["深色模式", "深色模式", "Dark mode"], SETTINGS, Screen::Settings, &["shensemoshi", "ssms", "dark", "theme"]),
     entry(["屏幕亮度", "螢幕亮度", "Screen brightness"], SETTINGS, Screen::Settings, &["pingmuliangdu", "pmld", "liangdu", "ld", "brightness"]),
@@ -196,6 +202,13 @@ mod tests {
         assert_eq!(titles("qiehuan"), ["双系统"]);
         assert_eq!(find("dual", Lang::En).iter().map(|e| e.title[2]).collect::<Vec<_>>(), ["Dual boot"]);
         assert!(find_on("shuangxitong", Lang::Hans, |s| s != Screen::Systems).is_empty());
+    }
+
+    #[test]
+    fn the_merge_of_a_update_snapshots_is_found_from_the_advanced_page() {
+        assert_eq!(titles("hbkz"), ["合并快照"]);
+        assert_eq!(titles("合并快照"), ["合并快照"]);
+        assert!(find_on("合并快照", Lang::Hans, |s| s != Screen::Snapshots).is_empty());
     }
 
     #[test]
