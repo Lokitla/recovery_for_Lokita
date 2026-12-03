@@ -5360,7 +5360,7 @@ impl App {
                 if self.term.as_ref().is_some_and(|term| term.running) {
                     return vec![Effect::RunScriptFile(path)];
                 }
-                vec![Effect::StartShell(self.shell_folder.clone()), Effect::RunScriptFile(path)]
+                return vec![Effect::StartShell(self.shell_folder.clone()), Effect::RunScriptFile(path)];
             }
             Action::SaveText => {
                 let ed = self.state.editor.as_ref().expect("the editor page shows a file");
