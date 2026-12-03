@@ -5349,7 +5349,7 @@ impl App {
             // The script runs on the terminal page's shell, started in the
             // folder that holds it; a shell already running is one to wait on.
             Action::RunScript => {
-                let path = self.entry_path();
+                let path = self.entry_path().to_string_lossy().into_owned();
                 let folder = std::path::Path::new(&path)
                     .parent()
                     .map(|p| p.to_path_buf())
@@ -5360,7 +5360,7 @@ impl App {
                 if self.term.as_ref().is_some_and(|term| term.running) {
                     return vec![Effect::RunScriptFile(path)];
                 }
-                vec![Effect::StartShell(folder), Effect::RunScriptFile(path)]
+                vec![Effect::StartShell(folder.to_string_lossy().into_owned()), Effect::RunScriptFile(path)]
             }
             Action::SaveText => {
                 let ed = self.state.editor.as_ref().expect("the editor page shows a file");
@@ -7947,7 +7947,7 @@ mod tests {
         app.set_update(Standing::Waiting);
         assert_eq!(tap(&mut app, &f, &i, Action::Open(Screen::Update)), vec![Effect::ReadUpdate], "the page reads where the update stands");
         assert_eq!(app.screen(), Screen::Update);
-        assert_eq!(swipe(&mut app, &f, &i, Confirm::Merge), vec![Effect::Merge]);
+        assert_eq!(swipe(&mut app, &f, &i, Confirm::Merge), vec![Effect::Merge(false)]);
         assert_eq!(app.state.update, Standing::Merging(0.0), "the page turns to the merge at once");
         assert!(app.frame(&f, &i).hits.is_empty(), "nothing to swipe while it merges");
         app.set_update(Standing::Merging(0.5));
