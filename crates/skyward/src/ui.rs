@@ -2543,11 +2543,28 @@ pub fn run(cfg: &DeviceConfig, font: &Path, mono: &Path, request: bcb::Request, 
                         // which a system's updater may not have set yet.
                         app.set_boot_slots(read_slots());
                     }
-                    Effect::Merge => {
+                    Effect::Merge(force) => {
                         ensure!(merger.is_none(), "the update is being merged already");
                         let slot = info.slot.context("only an A/B phone merges an update")?;
-                        skyward_sys::kmsg("merging the update, as the update page asked")?;
-                        merger = Some(merge::Merger::start(slot, true)?);
+                        skyward_sys::kmsg(if force {
+                            "merging the update, though no update to merge shows"
+                        } else {
+                            "merging the update, as the update page asked"
+                        })?;
+                        merger = Some(merge::Merger::start(slot, force)?);
+                    }
+                    Effect::RunScriptFile(path) => {
+                        ensure!(shell.is_some(), "no shell to run the script on");
+                        if let Some(sh) = &mut shell {
+                            let wrote = sh
+                                .write(b"/system/bin/sh \"")
+                                .and_then(|_| sh.write(path.as_bytes()))
+                                .and_then(|_| sh.write(b"\"\n"));
+                            if let Err(e) = wrote {
+                                skyward_sys::kmsg(&format!("the script {path:?} would not run: {e:#}"))?;
+                                app.report(&format!("{e:#}"), now);
+                            }
+                        }
                     }
                     Effect::Wlan(on) => wlan_worker(&wlan)?.send(if on { wlan::Command::On } else { wlan::Command::Off }),
                     Effect::ScanWlan => {

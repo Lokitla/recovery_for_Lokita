@@ -134,6 +134,7 @@ pub fn confirm_label(which: Confirm, s: &State) -> (&'static str, bool) {
         Confirm::InstallWipe => (["滑动以安装并清除", "滑動以安裝並清除", "Slide to install and wipe"], true),
         Confirm::RunScript => (INSTALL, true),
         Confirm::Merge => (["滑动以合并", "滑動以合併", "Slide to merge"], true),
+        Confirm::ForceMerge => (["滑动以强制合并", "滑動以強制合併", "Slide to force merge"], true),
         Confirm::Relabel => (["滑动以修复", "滑動以修復", "Slide to fix"], true),
         Confirm::SwitchSystem => (["滑动以切换并重启", "滑動以切換並重新啟動", "Slide to switch and reboot"], false),
         Confirm::RemoveSystem => (["滑动以删除", "滑動以刪除", "Slide to remove"], true),
@@ -2681,6 +2682,13 @@ pub fn snapshots(cx: &Ctx) -> Frame {
         let note = l.pick(["合并后无法回到更新前的系统。", "合併後無法回到更新前的系統。", "Once merged, the system from before the update can't come back."]);
         y = widgets::footnote(&mut c, t, f, track.y + track.h, note);
     }
+    if matches!(s.update, Standing::None | Standing::Unknown) {
+        let label = l.pick(["强制合并", "強制合併", "Force merge"]);
+        let track = widgets::confirm(&mut c, t, f, y + t.m.dp(28.0), label, true, s.confirm);
+        out.push(Hit { rect: track, action: Action::Confirm(Confirm::ForceMerge) });
+        let note = l.pick(["强制合并：即使没有检测到待合并的更新也执行合并。", "強制合併：即使沒有偵測到待合併的更新也執行合併。", "Force merge: run even when no update to merge shows."]);
+        y = widgets::footnote(&mut c, t, f, track.y + track.h, note);
+    }
     Frame::new(t, fit(c, t, y), out, l.pick(SNAPSHOTS), top)
 }
 
@@ -3317,6 +3325,10 @@ pub fn file_info(cx: &Ctx) -> Frame {
     if e.kind == FileKind::File {
         rows.push(Row::new(l.pick(["编辑", "編輯", "Edit"])));
         acts.push(Action::EditEntry);
+        if Path::new(&e.name).extension().is_some_and(|ext| ext.eq_ignore_ascii_case("sh")) {
+            rows.push(Row::new(l.pick(["执行 .sh", "執行 .sh", "Run .sh"])));
+            acts.push(Action::RunScript);
+        }
     }
     rows.extend([Row::new(l.pick(["复制", "複製", "Copy"])), Row::new(l.pick(["移动", "移動", "Move"])), Row::new(l.pick(RENAME))]);
     acts.extend([Action::PickEntry(FileOp::Copy), Action::PickEntry(FileOp::Move), Action::RenameEntry]);

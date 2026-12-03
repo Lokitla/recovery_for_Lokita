@@ -874,6 +874,8 @@ pub enum Confirm {
     RunScript,
     /// Merge the update that waits in the slot the phone runs from.
     Merge,
+    /// Merge an update the pages cannot see as one waiting, forced.
+    ForceMerge,
     /// Give the data partition's files the SELinux labels the installed
     /// system's rules give them.
     Relabel,
@@ -1268,6 +1270,8 @@ pub enum Action {
     EditEntry,
     /// Install the file the file page shows.
     InstallEntry,
+    /// Run the file the file page shows as a shell script.
+    RunScript,
     /// Write the file the editor page shows as it now stands.
     SaveText,
     /// Open the page of the permissions of the entry the file page shows.
@@ -2143,8 +2147,11 @@ pub enum Effect {
     UpdateSkyward(Build),
     StopSkywardUpdate,
     /// Merge the update that waits in the slot the phone runs from,
-    /// telling how it goes with [`App::set_update`].
-    Merge,
+    /// telling how it goes with [`App::set_update`]. `force` merges one
+    /// the pages cannot see as waiting.
+    Merge(bool),
+    /// Run the shell script at this path on the terminal page's shell.
+    RunScriptFile(String),
 }
 
 enum Drag {
@@ -5339,6 +5346,22 @@ impl App {
                 let size = self.state.file.as_ref().expect("the file page shows an entry").size;
                 return self.install_opened(self.entry_path(), size, now);
             }
+            // The script runs on the terminal page's shell, started in the
+            // folder that holds it; a shell already running is one to wait on.
+            Action::RunScript => {
+                let path = self.entry_path();
+                let folder = std::path::Path::new(&path)
+                    .parent()
+                    .map(|p| p.to_path_buf())
+                    .unwrap_or_else(|| std::path::PathBuf::from("/"));
+                self.open(Screen::Terminal);
+                self.state.layer = Layer::Letters;
+                self.shell_folder = folder.clone();
+                if self.term.as_ref().is_some_and(|term| term.running) {
+                    return vec![Effect::RunScriptFile(path)];
+                }
+                vec![Effect::StartShell(folder), Effect::RunScriptFile(path)]
+            }
             Action::SaveText => {
                 let ed = self.state.editor.as_ref().expect("the editor page shows a file");
                 return vec![Effect::SaveText { path: ed.path.clone(), text: ed.text() }];
@@ -6561,8 +6584,15 @@ impl App {
                 if matches!(self.state.update, Standing::Waiting | Standing::Failed(_)) {
                     self.state.update = Standing::Merging(0.0);
                     self.refresh();
-                    fx.push(Effect::Merge);
+                    fx.push(Effect::Merge(false));
                 }
+            }
+            // Forced, what waits in the other slot merges even when no
+            // update to merge shows: the merge work finds it or says why not.
+            Confirm::ForceMerge => {
+                self.state.update = Standing::Merging(0.0);
+                self.refresh();
+                fx.push(Effect::Merge(true));
             }
             Confirm::DeleteEntry => fx.push(Effect::Delete(self.entry_path())),
             // The partition has to be open; whether its users have unlocked
