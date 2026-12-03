@@ -5349,18 +5349,18 @@ impl App {
             // The script runs on the terminal page's shell, started in the
             // folder that holds it; a shell already running is one to wait on.
             Action::RunScript => {
-                let path = self.entry_path().to_string_lossy().into_owned();
+                let path = self.entry_path();
                 let folder = std::path::Path::new(&path)
                     .parent()
                     .map(|p| p.to_path_buf())
                     .unwrap_or_else(|| std::path::PathBuf::from("/"));
                 self.open(Screen::Terminal);
                 self.state.layer = Layer::Letters;
-                self.shell_folder = folder.clone();
+                self.shell_folder = folder.to_string_lossy().into_owned();
                 if self.term.as_ref().is_some_and(|term| term.running) {
                     return vec![Effect::RunScriptFile(path)];
                 }
-                vec![Effect::StartShell(folder.to_string_lossy().into_owned()), Effect::RunScriptFile(path)]
+                vec![Effect::StartShell(self.shell_folder.clone()), Effect::RunScriptFile(path)]
             }
             Action::SaveText => {
                 let ed = self.state.editor.as_ref().expect("the editor page shows a file");
