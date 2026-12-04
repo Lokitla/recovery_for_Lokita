@@ -11,11 +11,12 @@
 | [android_device_xiaomi_marble-OFRP](https://github.com/Lokitla/android_device_xiaomi_marble-OFRP)（OFRP11） | 参考其「合并快照」功能语义。注：该仓库仅含设备树/预编译镜像/CI 配置，**不含 recovery 功能源码** |
 | [OrangeFox-For-Marble](https://github.com/Lokitla/OrangeFox-For-Marble)（OFRP12） | 同上；12 未完全覆盖 11 的功能，故 11 单独列出 |
 
-本仓库相对 skyward-marble 的改动（commit `6d27fd9`）：
+本仓库相对 skyward-marble 的改动（commit `6d27fd9` 起）：
 
-- `crates/skyward-ui/src/app.rs`：新增 `Screen::Snapshots`；进入屏读取快照状态；`Confirm::Merge` 允许在「待合并」与「失败」状态启动合并（失败可续跑）
-- `crates/skyward-ui/src/pages.rs`：高级（Advanced）菜单新增「合并快照」入口；`snapshots()` 屏显示快照状态、滑动合并确认与警告、合并进度
+- `crates/skyward-ui/src/app.rs`：新增 `Screen::Snapshots`；进入屏读取快照状态；`Confirm::Merge` 允许在「待合并」与「失败」状态启动合并（失败可续跑）；新增 `Confirm::ForceMerge` 与携带 force 参数的 `Effect::Merge(bool)`，无待合并更新时也可强制执行合并
+- `crates/skyward-ui/src/pages.rs`：高级（Advanced）菜单新增「合并快照」入口；`snapshots()` 屏显示快照状态、滑动合并确认与警告、合并进度；「无更新」状态下新增红色「强制合并」滑条（附风险说明）；文件详情页为 `.sh` 新增「执行 .sh」行
 - `crates/skyward-ui/src/search.rs`：搜索入口（关键词 merge/snapshot/hebing 等）
+- `crates/skyward-ui/src/ui.rs`：`Effect::Merge(force)` 分流 kmsg（正常合并 / 未检测到更新而强制合并）；新增 `Effect::RunScriptFile`，向终端 shell 写入 `sh "路径/脚本.sh"` 自动执行
 
 ## 构建
 
